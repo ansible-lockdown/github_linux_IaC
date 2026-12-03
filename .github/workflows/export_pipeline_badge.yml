@@ -1,0 +1,103 @@
+---
+
+# Writes one shields.io endpoint badge for a role's PR pipeline result:
+#   badges/<repo>/pipeline-<target>.json  (target = the branch the PR targets, e.g. devel, main)
+# Called from the last job of the role's lockdown_workflow.yml. Only this file is written;
+# other badge files in the folder are left alone. pages_deploy.yml publishes the push.
+
+name: Export Pipeline Result Badge
+
+on:
+  workflow_call:
+    inputs:
+      repo_name:
+        description: Calling repository (github.repository)
+        required: true
+        type: string
+      target:
+        description: Branch the PR targets (github.base_ref), or the branch of a manual run
+        required: true
+        type: string
+      result:
+        description: Result of the pipeline job (needs.<job>.result) - success or failure
+        required: true
+        type: string
+    secrets:
+      BADGE_PUSH_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  # The repo whose GitHub Pages site hosts the badges: github_windows_IaC in that repo's copy
+  BADGE_REPO: github_linux_IaC
+
+jobs:
+  badge:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pipeline-badge-${{ inputs.repo_name }}-${{ inputs.target }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Publish pipeline badge through the GitHub API
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.BADGE_PUSH_TOKEN }}
+          REPO_NAME: ${{ inputs.repo_name }}
+          TARGET: ${{ inputs.target }}
+          RESULT: ${{ inputs.result }}
+        run: |
+          set -euo pipefail
+
+          repo_short="${REPO_NAME##*/}"
+          case "$repo_short" in
+            ""|*[!A-Za-z0-9._-]*) echo "Unexpected repo name: $REPO_NAME"; exit 1 ;;
+          esac
+          case "$TARGET" in
+            ""|*[!A-Za-z0-9._*/-]*) echo "Unexpected target branch: $TARGET"; exit 1 ;;
+          esac
+          target_file="$(printf '%s' "$TARGET" | tr '/*' '__')"
+
+          case "$RESULT" in
+            success) msg=Passing; color=brightgreen ;;
+            failure) msg=Failing; color=red ;;
+            *) echo "Result '$RESULT' is not success or failure - badge left as it is"; exit 0 ;;
+          esac
+
+          label="${TARGET^} Pipeline"
+          path="badges/$repo_short/pipeline-$target_file.json"
+          content="$(jq -cn --arg label "$label" --arg msg "$msg" --arg color "$color" \
+            '{schemaVersion: 1, label: $label, message: $msg, color: $color}')"
+          echo "Badge $path: $content"
+
+          branch="${BADGE_BRANCH:-self_hosted}"
+          api="repos/ansible-lockdown/$BADGE_REPO"
+
+          for attempt in 1 2 3 4 5; do
+            head="$(gh api "$api/git/ref/heads/$branch" --jq .object.sha)"
+            base_tree="$(gh api "$api/git/commits/$head" --jq .tree.sha)"
+            new_tree="$(jq -n --arg base "$base_tree" --arg path "$path" --arg content "$content" \
+              '{base_tree: $base, tree: [{path: $path, mode: "100644", type: "blob", content: ($content + "\n")}]}' \
+              | gh api -X POST "$api/git/trees" --input - --jq .sha)"
+
+            if [ "$new_tree" = "$base_tree" ]; then
+              echo "Badge unchanged - skipping commit."
+              exit 0
+            fi
+
+            commit="$(jq -n --arg msg "Update pipeline badge for $repo_short ($TARGET: $msg)" \
+              --arg tree "$new_tree" --arg parent "$head" \
+              '{message: $msg, tree: $tree, parents: [$parent], author: {name: "GitHub Actions", email: "actions@github.com"}}' \
+              | gh api -X POST "$api/git/commits" --input - --jq .sha)"
+
+            if gh api -X PATCH "$api/git/refs/heads/$branch" -f sha="$commit" -F force=false --silent; then
+              echo "Published $commit to $branch"
+              exit 0
+            fi
+            echo "Branch $branch moved before the update, retrying ($attempt/5)"
+            sleep $((attempt * 5))
+          done
+          echo "Publishing to $branch failed after 5 attempts."
+          exit 1
