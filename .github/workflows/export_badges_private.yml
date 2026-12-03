@@ -214,6 +214,8 @@ jobs:
                 jq -n --arg path "$dir/$f" --rawfile content "$src/$f" '{path: $path, mode: "100644", type: "blob", content: $content}'
               done
               for f in $existing; do
+                # pipeline-<branch>.json is written by export_pipeline_badge.yml, not here
+                case "$f" in pipeline-*.json) continue ;; esac
                 if ! grep -qxF "$f" <<< "$new_files"; then
                   echo "Removing stale badge file $dir/$f" >&2
                   jq -n --arg path "$dir/$f" '{path: $path, mode: "100644", type: "blob", sha: null}'
