@@ -126,7 +126,7 @@ jobs:
           esac
 
           case "$TARGET" in
-            latest) label="Remediate Pipeline" ;;
+            latest|benchmark*) label="Remediate Pipeline" ;;
             *) label="${TARGET^} Pipeline" ;;
           esac
           path="badges/$repo_short/pipeline-$target_file.json"
