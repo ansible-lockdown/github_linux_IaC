@@ -58,6 +58,7 @@ resource "local_file" "inventory" {
         amzn2023cis_rule_1_2_2: false  # Breaks patching
         amzn2023cis_rule_1_2_4: false  # Breaks patching
         amzn2023cis_rule_4_6_6: false  # default image has no root password and nopasswd not removed from sudo
+        amzn2027cis_authselect_custom_profile_name: cis_pipeline
         rhel7cis_rule_4_5_2_4: false  # Dont set root password
         rhel7cis_rule_4_3_4: false  # set sudoers password required
         rhel7cis_add_updated_repo: true # allow repo to be updated for patching
