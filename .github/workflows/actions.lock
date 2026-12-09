@@ -5,6 +5,8 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/benchmark_promote.yml': []
     '.github/workflows/benchmark_track.yml': []
+    '.github/workflows/dependabot_automerge.yml':
+        - 'dependabot/fetch-metadata@v3.1.0'
     '.github/workflows/export_badges_private.yml': []
     '.github/workflows/export_badges_public.yml': []
     '.github/workflows/export_pipeline_badge.yml': []
@@ -12,6 +14,9 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/deploy-pages@v5.0.1'
         - 'actions/upload-pages-artifact@v5.0.0'
+    '.github/workflows/pr_checks.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'opentofu/setup-opentofu@v2.0.2'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -35,3 +40,13 @@ dependencies:
         repo_id: 496012378
         uses:
             - 'actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f'
+    'dependabot/fetch-metadata@v3.1.0':
+        ref: 'v3.1.0'
+        commit: 'sha1-25dd0e34f4fe68f24cc83900b1fe3fe149efef98'
+        owner_id: 27347476
+        repo_id: 371068214
+    'opentofu/setup-opentofu@v2.0.2':
+        ref: 'v2.0.2'
+        commit: 'sha1-a1320f892987e89d278cc92dc5adc984fb93aca4'
+        owner_id: 142061836
+        repo_id: 696284666

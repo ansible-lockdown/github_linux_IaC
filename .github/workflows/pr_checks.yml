@@ -1,0 +1,87 @@
+---
+
+name: PR checks
+
+# Checks every pull request into self_hosted. GitHub-hosted runners are free for public repositories,
+# so the self-hosted runner is not used. No secrets are needed, so a Dependabot pull request's
+# read-only token is enough. A ruleset on self_hosted can require these three jobs, and
+# dependabot_automerge.yml only turns auto-merge on once such a rule exists.
+
+on:  # yamllint disable-line rule:truthy
+  pull_request:
+    branches:
+      - self_hosted
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Runs the hook versions in this pull request's .pre-commit-config.yaml, so a hook update is
+      # tested by the hooks it brings. The skip list matches the file's ci: block:
+      # detect-aws-credentials has no AWS credentials file to read on a runner.
+      - name: Run pre-commit on every file
+        env:
+          SKIP: detect-aws-credentials,ansible-lint
+        run: |
+          set -euo pipefail
+          python3 -m venv "${RUNNER_TEMP}/pre-commit"
+          "${RUNNER_TEMP}/pre-commit/bin/pip" install --quiet "pre-commit==4.7.0"
+          "${RUNNER_TEMP}/pre-commit/bin/pre-commit" run --all-files --show-diff-on-failure
+
+  actions-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # Fails when a workflow uses an action that .github/workflows/actions.lock does not pin, or a
+      # pin the runner would reject. Regenerate the lockfile with `gh actions-lock` after changing
+      # any `uses:` line. The extension installs under the job's temp directory.
+      - name: Verify the actions lockfile
+        env:
+          GH_TOKEN: ${{ github.token }}
+          XDG_DATA_HOME: ${{ runner.temp }}/gh-data
+        run: |
+          set -euo pipefail
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock --version
+          gh actions-lock --verify --no-interactive
+
+  tofu-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the pull request
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@v2.0.2
+        with:
+          tofu_version: 1.13.11
+          tofu_wrapper: false
+
+      # Syntax and internal references only: no backend, no AWS credentials, nothing is created.
+      # `tofu fmt -check` is not run yet; the repository is not formatted to it today.
+      - name: Validate the configuration
+        run: |
+          set -euo pipefail
+          tofu init -backend=false -input=false
+          tofu validate
