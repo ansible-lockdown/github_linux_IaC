@@ -1,0 +1,41 @@
+---
+
+version: 2
+
+# Dependabot reads this file from the default branch, self_hosted, and opens its pull requests
+# there, the branch the role repositories call. Weekly on Monday. Minor and patch updates are
+# grouped into one pull request per ecosystem; each major update arrives as its own pull request.
+#
+# No OpenTofu entry: main.tf declares the aws provider with no version constraint and there is no
+# lock file, so Dependabot has nothing to update there.
+updates:
+  # Actions used by the workflows here. Dependabot also regenerates the matching
+  # .github/workflows/actions.lock entry in the same pull request.
+  - package-ecosystem: github-actions
+    directory: "/"
+    target-branch: self_hosted
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
+
+  # Hook revisions in .pre-commit-config.yaml.
+  - package-ecosystem: pre-commit
+    directory: "/"
+    target-branch: self_hosted
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      pre-commit:
+        patterns:
+          - "*"
+        update-types:
+          - minor
+          - patch
