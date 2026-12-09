@@ -71,7 +71,7 @@ resource "local_file" "inventory" {
         - vagrant
         - ubuntu
         rhel8cis_authselect_custom_profile_name: mpg_test
-        rhel8cis_bootloader_password_hash: "grub.pbkdf2.sha512.blah"
+        rhel8cis_bootloader_password_hash: "grub.pbkdf2.sha512.blah"  # pragma: allowlist secret
         rhel8cis_set_boot_pass: true
         rhel8cis_disruption_high: true
         rhel8cis_allow_authselect_updates: true
@@ -114,7 +114,7 @@ resource "local_file" "inventory" {
         rhel10stig_allow_fapolicy_updates: true
         rhel10stig_audit_log_filesystem: '/'
         skip_fips_mode: true
-       
+
         ### Suse Variables
         suse15cis_rule_1_2_1_1: false
         suse15_zypp_timeout_value: "90"
